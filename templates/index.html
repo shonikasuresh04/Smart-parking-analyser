@@ -1,0 +1,307 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ParkX | Smart Parking Analyzer</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+<div class="background-glow"></div>
+
+<header class="topbar">
+    <div class="brand">
+        <div class="brand-icon">P</div>
+        <div>
+            <h2>PARK<span>X</span></h2>
+            <small>SMART PARKING ANALYZER</small>
+        </div>
+    </div>
+
+    <div class="top-right">
+        <div class="live-indicator">
+            <span></span> SYSTEM ONLINE
+        </div>
+        <div class="clock" id="clock">--:--:--</div>
+    </div>
+</header>
+
+<main class="container">
+
+    <section class="welcome">
+        <div>
+            <p class="eyebrow">PARKING INTELLIGENCE SYSTEM</p>
+            <h1>Smart Parking <span>Dashboard</span></h1>
+            <p class="subtitle">
+                Monitor parking availability and vehicle activity in real time.
+            </p>
+        </div>
+
+        <div class="date-box">
+            <small>CONTROL CENTER</small>
+            <h3>LIVE OVERVIEW</h3>
+        </div>
+    </section>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert {{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- STATISTICS -->
+
+    <section class="stats">
+
+        <div class="stat-card blue">
+            <div class="stat-top">
+                <span>TOTAL SLOTS</span>
+                <div class="stat-icon">▦</div>
+            </div>
+            <h2>{{ total }}</h2>
+            <p>Parking capacity</p>
+        </div>
+
+        <div class="stat-card green">
+            <div class="stat-top">
+                <span>AVAILABLE</span>
+                <div class="stat-icon">✓</div>
+            </div>
+            <h2>{{ available }}</h2>
+            <p>Ready for parking</p>
+        </div>
+
+        <div class="stat-card purple">
+            <div class="stat-top">
+                <span>OCCUPIED</span>
+                <div class="stat-icon">▣</div>
+            </div>
+            <h2>{{ occupied }}</h2>
+            <p>Currently in use</p>
+        </div>
+
+        <div class="stat-card orange">
+            <div class="stat-top">
+                <span>OCCUPANCY RATE</span>
+                <div class="stat-icon">%</div>
+            </div>
+            <h2>{{ ((occupied / total) * 100)|round|int if total else 0 }}%</h2>
+            <p>Current utilization</p>
+        </div>
+
+    </section>
+
+    <!-- PARKING SLOTS -->
+
+    <section class="panel">
+
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">PARKING MANAGEMENT</p>
+                <h2>Live Parking Map</h2>
+            </div>
+
+            <div class="legend">
+                <span class="available-dot"></span> Available
+                <span class="occupied-dot"></span> Occupied
+            </div>
+        </div>
+
+        <div class="parking-grid">
+
+            {% for slot in slots %}
+
+            <div class="parking-slot {{ 'occupied' if slot.status == 'Occupied' else 'available' }}">
+                <div class="slot-symbol">P</div>
+                <h3>{{ slot.slot_name }}</h3>
+                <small>{{ slot.status }}</small>
+            </div>
+
+            {% endfor %}
+
+        </div>
+
+    </section>
+
+    <!-- VEHICLE ENTRY AND EXIT -->
+
+    <section class="two-columns">
+
+        <div class="panel">
+            <p class="eyebrow">VEHICLE MANAGEMENT</p>
+            <h2>Register Vehicle</h2>
+
+            <form action="/entry" method="POST">
+
+                <label>Vehicle Number</label>
+                <input
+                    type="text"
+                    name="vehicle_number"
+                    placeholder="KA01AB1234"
+                    required
+                >
+
+                <label>Owner Name</label>
+                <input
+                    type="text"
+                    name="owner_name"
+                    placeholder="Enter owner name"
+                >
+
+                <label>Select Parking Slot</label>
+
+                <select name="slot_id" required>
+                    <option value="">Choose available slot</option>
+
+                    {% for slot in slots %}
+                        {% if slot.status == 'Available' %}
+                            <option value="{{ slot.id }}">
+                                {{ slot.slot_name }}
+                            </option>
+                        {% endif %}
+                    {% endfor %}
+
+                </select>
+
+                <button type="submit" class="primary-btn">
+                    + Register Vehicle
+                </button>
+
+            </form>
+        </div>
+
+        <div class="panel">
+            <p class="eyebrow">CURRENT PARKING ACTIVITY</p>
+            <h2>Parked Vehicles</h2>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Vehicle</th>
+                            <th>Slot</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for vehicle in vehicles %}
+                        <tr>
+                            <td>
+                                <strong>{{ vehicle.vehicle_number }}</strong>
+                                <small>{{ vehicle.owner_name or 'Unknown owner' }}</small>
+                            </td>
+
+                            <td>{{ vehicle.slot_name }}</td>
+
+                            <td>
+                                <form action="/exit/{{ vehicle.id }}" method="POST">
+                                    <button class="exit-btn" type="submit">
+                                        Exit
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="3">No vehicles currently parked.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </section>
+
+    <!-- ANALYTICS -->
+
+    <section class="panel analytics-panel">
+
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">DATA INTELLIGENCE</p>
+                <h2>Parking Analytics</h2>
+            </div>
+            <span class="chart-label">VEHICLE ENTRIES BY HOUR</span>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="parkingChart"></canvas>
+        </div>
+
+    </section>
+
+    <!-- HISTORY -->
+
+    <section class="panel">
+        <p class="eyebrow">RECORD MANAGEMENT</p>
+        <h2>Recent Parking History</h2>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Vehicle Number</th>
+                        <th>Owner</th>
+                        <th>Slot</th>
+                        <th>Entry Time</th>
+                        <th>Exit Time</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for item in history %}
+                    <tr>
+                        <td>{{ item.vehicle_number }}</td>
+                        <td>{{ item.owner_name or '-' }}</td>
+                        <td>{{ item.slot_name }}</td>
+                        <td>{{ item.entry_time }}</td>
+                        <td>{{ item.exit_time or '-' }}</td>
+                        <td>
+                            {% if item.exit_time %}
+                                <span class="status-left">Exited</span>
+                            {% else %}
+                                <span class="status-parked">Parked</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6">No parking history available.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <footer>
+        <div class="brand">
+            <div class="brand-icon">P</div>
+            <h3>PARK<span>X</span></h3>
+        </div>
+
+        <p>Smart Parking Analyzer | Python Flask Project</p>
+        <small>Designed for smarter parking management.</small>
+    </footer>
+
+</main>
+
+<script>
+    const chartHours = {{ hours | tojson }};
+    const chartCounts = {{ counts | tojson }};
+</script>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+
+</body>
+</html>
